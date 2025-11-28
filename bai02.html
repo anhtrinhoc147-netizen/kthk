@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Game Đoán Số 1-100</title>
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --accent:#0b76ff;
+      --muted:#6b7280;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, system-ui, Arial, sans-serif;
+      background:linear-gradient(180deg,#e9f2ff 0%, #f4f7fb 100%);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+
+    .card{
+      width:100%;
+      max-width:480px;
+      background:var(--card);
+      border-radius:12px;
+      box-shadow:0 8px 30px rgba(8,30,60,0.08);
+      padding:24px;
+      position:relative;
+      overflow:visible;
+    }
+
+    h1{
+      margin:0 0 8px 0;
+      font-size:20px;
+      letter-spacing:0.2px;
+    }
+    p.lead{
+      margin:0 0 18px 0;
+      color:var(--muted);
+      font-size:14px;
+    }
+
+    .controls{
+      display:flex;
+      gap:8px;
+      margin-bottom:12px;
+    }
+
+    input[type="number"]{
+      flex:1;
+      padding:10px 12px;
+      font-size:16px;
+      border-radius:8px;
+      border:1px solid #d6dbe6;
+      outline:none;
+      -moz-appearance:textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    button{
+      padding:10px 14px;
+      border-radius:8px;
+      border:0;
+      background:var(--accent);
+      color:white;
+      cursor:pointer;
+      font-weight:600;
+    }
+    button.secondary{
+      background:#f1f5f9;
+      color:#111827;
+      border:1px solid #e2e8f0;
+    }
+
+    .msg{
+      min-height:28px;
+      font-weight:600;
+      color:#111827;
+      margin-bottom:12px;
+    }
+    .hint{
+      color: #0b76ff;
+      font-weight:700;
+    }
+    .meta{
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    /* CONFETTI */
+    .confetti {
+      pointer-events:none;
+      position:absolute;
+      inset:0;
+      overflow:visible;
+      display:none; /* bật bằng class .show */
+    }
+    .confetti.show { display:block; }
+
+    .confetti .piece{
+      position:absolute;
+      width:10px;
+      height:16px;
+      opacity:0.95;
+      transform-origin:center;
+      top:-10%;
+      left:50%;
+      border-radius:2px;
+      will-change:transform,opacity;
+      animation-name:fall, spin;
+      animation-duration: 2.2s, 1.4s;
+      animation-timing-function: linear, ease-in-out;
+      animation-iteration-count: 1, infinite;
+    }
+
+    @keyframes fall {
+      0% { transform: translateY(-10vh) translateX(0) rotate(0deg); opacity:1; }
+      70% { opacity:1; }
+      100% { transform: translateY(120vh) translateX(var(--x)) rotate(var(--rot)); opacity:0.92; }
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* responsive */
+    @media (max-width:420px){
+      .card{ padding:16px; }
+      .controls{ flex-direction:column; }
+      button{ width:100% }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="application" aria-labelledby="title">
+    <h1 id="title">Game Đoán Số (1 - 100)</h1>
+    <p class="lead">Hãy đoán số ngẫu nhiên trong khoảng 1 đến 100. Hệ thống sẽ cho biết bạn đoán quá cao, quá thấp, hay đúng. Số lần thử sẽ được đếm.</p>
+
+    <div class="controls" aria-hidden="false">
+      <label for="guess" class="sr-only" style="display:none">Nhập số</label>
+      <input id="guess" type="number" inputmode="numeric" min="1" max="100" placeholder="Nhập 1 - 100" aria-label="Nhập con số đoán">
+      <button id="checkBtn" aria-label="Kiểm tra">Kiểm tra</button>
+      <button id="resetBtn" class="secondary" aria-label="Bắt đầu lại">Bắt đầu lại</button>
+    </div>
+
+    <div class="msg" id="message" role="status" aria-live="polite"></div>
+    <div class="meta">Số lần thử: <span id="attempts">0</span></div>
+
+    <!-- Confetti container -->
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+  </main>
+
+  <script>
+    (function(){
+      // ====== Game state ======
+      const min = 1, max = 100;
+      let secret = generateSecret(); // số bí mật
+      let attempts = 0;
+      let finished = false;
+
+      // Elements
+      const input = document.getElementById('guess');
+      const checkBtn = document.getElementById('checkBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const messageEl = document.getElementById('message');
+      const attemptsEl = document.getElementById('attempts');
+      const confettiEl = document.getElementById('confetti');
+
+      // ====== Functions ======
+      function generateSecret(){
+        // Math.random() trả về [0,1). Nhân 100 => [0,100).
+        // Math.floor(...)+1 => 1..100
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function sanitizeInput(value){
+        // loại bỏ khoảng trắng, parse int, bảo vệ NaN
+        if (typeof value === 'string') value = value.trim();
+        const n = Number(value);
+        if (!Number.isInteger(n)) return NaN;
+        return n;
+      }
+
+      function updateAttempts(){
+        attemptsEl.textContent = attempts;
+      }
+
+      function showMessage(text, kind){
+        // kind: 'info' | 'error' | 'success'
+        messageEl.textContent = text;
+        if (kind === 'success'){
+          messageEl.classList.add('hint');
+        } else {
+          messageEl.classList.remove('hint');
+        }
+      }
+
+      function resetGame(){
+        secret = generateSecret();
+        attempts = 0;
+        finished = false;
+        updateAttempts();
+        showMessage('Game đã được đặt lại. Bắt đầu đoán lại!', 'info');
+        input.disabled = false;
+        checkBtn.disabled = false;
+        confettiEl.classList.remove('show');
+        confettiEl.innerHTML = ''; // xoá confetti cũ
+        input.value = '';
+        input.focus();
+      }
+
+      function triggerConfetti(){
+        // tạo 30 mảnh confetti ngẫu nhiên
+        const colors = ['#ff3b30','#ff9500','#ffd60a','#32d74b','#0a84ff','#5856d6','#ff2d55'];
+        const pieces = 28;
+        const width = confettiEl.clientWidth || 400;
+
+        for (let i=0;i<pieces;i++){
+          const piece = document.createElement('span');
+          piece.className = 'piece';
+          // random color, x-offset, rotation
+          const color = colors[Math.floor(Math.random()*colors.length)];
+          piece.style.background = color;
+
+          // random horizontal start between 10% - 90%
+          const start = Math.random() * 80 + 10;
+          piece.style.left = start + '%';
+
+          // random translateX final distance
+          const dx = (Math.random() * 160 - 80) + 'px';
+          piece.style.setProperty('--x', dx);
+
+          // random rotation degrees
+          const rot = (Math.random() * 720 - 360) + 'deg';
+          piece.style.setProperty('--rot', rot);
+
+          // random animation duration and delay for variety
+          const dur = (Math.random() * 1.2 + 1.2).toFixed(2) + 's';
+          piece.style.animationDuration = dur + ', ' + (Math.random()*1.2 + 0.8).toFixed(2) + 's';
+          piece.style.top = (Math.random()*6 - 4) + '%';
+
+          confettiEl.appendChild(piece);
+        }
+
+        confettiEl.classList.add('show');
+
+        // remove confetti after animation ends (safety)
+        setTimeout(()=> {
+          confettiEl.classList.remove('show');
+          confettiEl.innerHTML = '';
+        }, 3400);
+      }
+
+      // ====== Event handlers ======
+      checkBtn.addEventListener('click', handleGuess);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleGuess();
+      });
+      resetBtn.addEventListener('click', resetGame);
+
+      function handleGuess(){
+        if (finished) return;
+        const raw = input.value;
+        const guess = sanitizeInput(raw);
+
+        // Xử lý input & tránh lỗi:
+        if (Number.isNaN(guess)){
+          showMessage('Vui lòng nhập một số nguyên hợp lệ!', 'error');
+          return;
+        }
+        if (guess < min || guess > max){
+          showMessage(`Số phải trong khoảng ${min} - ${max}.`, 'error');
+          return;
+        }
+
+        attempts++;
+        updateAttempts();
+
+        if (guess === secret){
+          finished = true;
+          showMessage(`🎉 Chính xác! Số bí mật là ${secret}. Bạn đã đoán trong ${attempts} lần.`, 'success');
+          input.disabled = true;
+          checkBtn.disabled = true;
+          triggerConfetti();
+        } else if (guess > secret){
+          showMessage('Quá cao — thử số nhỏ hơn.', 'info');
+        } else {
+          showMessage('Quá thấp — thử số lớn hơn.', 'info');
+        }
+
+        // giữ focus & clear input để tiện gõ tiếp
+        if (!finished) {
+          input.value = '';
+          input.focus();
+        }
+      }
+
+      // khởi động ban đầu
+      showMessage('Bắt đầu đoán số từ 1 đến 100. Chúc may mắn!', 'info');
+      updateAttempts();
+      input.focus();
+
+      // Expose for testing dev console (không cần thiết)
+      window.__game = {
+        getSecret: () => secret,
+        reset: resetGame
+      };
+    })();
+  </script>
+</body>
+</html>

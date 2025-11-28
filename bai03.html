@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Bài 03 - Chat Box</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+        }
+        .chat-header img {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        .chat-container {
+            width: 400px;
+            margin: auto;
+        }
+    </style>
+</head>
+
+<body>
+<div class="chat-container">
+
+    
+    <div class="chat-header">
+        <img src="Screenshot 2025-11-28 103413.jpg" alt="Avatar">
+        <div>
+            <strong>Nguyen Thanh Phong </strong><br>
+            <small>MSSV: 211A290053</small>
+        </div>
+    </div>
+
+    <h2>Chat Box</h2>
+
+    <div id="chatHistory" class="chat-history"></div>
+
+    <div class="chat-input-box">
+        <input id="messageInput" placeholder="Nhập tin nhắn...">
+        <button id="sendBtn">Gửi</button>
+    </div>
+
+</div>
+
+<script src="js/main.js"></script>
+</body>
+</html>

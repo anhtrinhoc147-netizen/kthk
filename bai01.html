@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ứng dụng Quản lý Công việc Thông minh</title>
+    <style>
+        /* Reset và định dạng chung */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f4;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            margin: 20px;
+        }
+
+        .left-column {
+            flex: 1 1 300px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .left-column img.avatar {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            margin-bottom: 10px;
+        }
+
+        .right-column {
+            flex: 2 1 600px;
+            padding: 20px;
+        }
+
+        .task-matrix {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .task-box {
+            background-color: #fff;
+            border: 1px solid #ccc;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        h4 {
+            margin-top: 0;
+        }
+
+        .task-input {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #task-name, #task-priority {
+            padding: 10px;
+            font-size: 16px;
+            width: 100%;
+        }
+
+        button {
+            padding: 10px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .task-matrix {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Cột trái: Thông tin sinh viên -->
+        <div class="left-column">
+            <img src="Screenshot 2025-11-28 103413.jpg" alt="Avatar" class="avatar">
+            <h2>Họ Tên: Nguyễn Thanh Phong</h2>
+            <p>MSSV: 211A290053</p>
+        </div>
+
+        <!-- Cột phải: Ma trận Eisenhower -->
+        <div class="right-column">
+            <h3>Task Board</h3>
+            <div class="task-matrix">
+                <div class="task-box" id="urgent-important">
+                    <h4>Quan trọng & Khẩn cấp</h4>
+                    <ul></ul>
+                </div>
+                <div class="task-box" id="important-not-urgent">
+                    <h4>Quan trọng - Không khẩn cấp</h4>
+                    <ul></ul>
+                </div>
+                <div class="task-box" id="not-important-urgent">
+                    <h4>Không quan trọng - Khẩn cấp</h4>
+                    <ul></ul>
+                </div>
+                <div class="task-box" id="not-important-not-urgent">
+                    <h4>Không quan trọng - Không khẩn cấp</h4>
+                    <ul></ul>
+                </div>
+            </div>
+
+            <!-- Form nhập công việc -->
+            <div class="task-input">
+                <input type="text" id="task-name" placeholder="Nhập tên công việc">
+                <input type="number" id="task-priority" min="1" max="4" placeholder="Độ ưu tiên (1-4)">
+                <button id="add-task">Thêm công việc</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const taskInput = document.getElementById('task-name');
+            const priorityInput = document.getElementById('task-priority');
+            const addTaskBtn = document.getElementById('add-task');
+
+            const taskMatrix = {
+                urgentImportant: document.getElementById('urgent-important').querySelector('ul'),
+                importantNotUrgent: document.getElementById('important-not-urgent').querySelector('ul'),
+                notImportantUrgent: document.getElementById('not-important-urgent').querySelector('ul'),
+                notImportantNotUrgent: document.getElementById('not-important-not-urgent').querySelector('ul'),
+            };
+
+            const studentID = '12345678'; // Thay thế với MSSV của bạn
+            const lastDigit = parseInt(studentID.slice(-1));
+
+            function loadTasks() {
+                const tasks = JSON.parse(localStorage.getItem('tasks_' + studentID)) || [];
+                tasks.forEach(task => {
+                    addTaskToMatrix(task.name, task.priority);
+                });
+            }
+
+            function addTaskToMatrix(name, priority) {
+                const taskItem = document.createElement('li');
+                taskItem.textContent = name;
+
+                // Logic chống AI: Thay đổi màu nếu tên công việc > 10 ký tự
+                if (name.length > 10) {
+                    taskItem.style.color = lastDigit % 2 === 0 ? 'red' : 'blue';
+                }
+
+                // Phân loại công việc vào ma trận Eisenhower
+                if (priority === 1) {
+                    taskMatrix.urgentImportant.appendChild(taskItem);
+                } else if (priority === 2) {
+                    taskMatrix.importantNotUrgent.appendChild(taskItem);
+                } else if (priority === 3) {
+                    taskMatrix.notImportantUrgent.appendChild(taskItem);
+                } else if (priority === 4) {
+                    taskMatrix.notImportantNotUrgent.appendChild(taskItem);
+                }
+            }
+
+            function saveTasks() {
+                const tasks = [];
+                document.querySelectorAll('.task-matrix ul').forEach((ul) => {
+                    ul.querySelectorAll('li').forEach((li) => {
+                        tasks.push({
+                            name: li.textContent,
+                            priority: parseInt(li.dataset.priority),
+                        });
+                    });
+                });
+
+                localStorage.setItem('tasks_' + studentID, JSON.stringify(tasks));
+            }
+
+            addTaskBtn.addEventListener('click', () => {
+                const taskName = taskInput.value.trim();
+                const taskPriority = parseInt(priorityInput.value);
+
+                if (taskName && taskPriority >= 1 && taskPriority <= 4) {
+                    addTaskToMatrix(taskName, taskPriority);
+                    saveTasks();
+                    taskInput.value = '';
+                    priorityInput.value = '';
+                } else {
+                    alert('Vui lòng nhập công việc và độ ưu tiên hợp lệ (1-4)');
+                }
+            });
+
+            loadTasks();
+        });
+    </script>
+</body>
+</html>
